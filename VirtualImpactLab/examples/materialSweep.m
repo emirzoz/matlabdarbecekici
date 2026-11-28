@@ -2,9 +2,11 @@
 % then natural frequencies and a driving-point FRF overlaid for comparison.
 % Run from the VirtualImpactLab folder. Edit the settings block first.
 clear; clc;
+here = fileparts(mfilename('fullpath'));          % run() changes into examples/
+app = fileparts(here); addpath(app);              % so +vil resolves from anywhere
 
 %% Settings
-file   = fullfile('..','imports','antenna_carrier','Antenna_Mounting_Bracket.step');
+file   = fullfile(app,'..','imports','antenna_carrier','Antenna_Mounting_Bracket.step');
 clampAxis = 3;          % support plane normal: 1=X, 2=Y, 3=Z
 clampAt   = "min";      % "min" or "max" end of the part along clampAxis
 tolMm     = 0.05;       % plane tolerance (mm)
