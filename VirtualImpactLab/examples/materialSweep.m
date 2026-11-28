@@ -53,18 +53,40 @@ T = [table(string(mats(:,1)),mass*1e3,spec,'VariableNames',{'Material','Mass_g',
      array2table(F,'VariableNames',"f"+(1:nModes)+"_Hz")];
 disp(T); writetable(T,'materialSweep_results.csv');
 
-%% FRF overlay (driving point at the tip) and frequency bar chart
+%% Part: the STEP geometry with supports and the hit/sensor point
+figure('Name','Part','Position',[80 80 700 600]);
+patch('Faces',surf.tri,'Vertices',nodes.'*1e3,'FaceColor',[0.75 0.8 0.9], ...
+    'EdgeColor',[0.3 0.3 0.3],'EdgeAlpha',0.25,'FaceLighting','gouraud'); hold on
+plot3(nodes(1,fixed)*1e3,nodes(2,fixed)*1e3,nodes(3,fixed)*1e3,'.','Color',[0.85 0.2 0.1],'MarkerSize',8);
+p = nodes(:,tip)*1e3; plot3(p(1),p(2),p(3),'kp','MarkerSize',16,'MarkerFaceColor','y');
+d = dirHit(:)/norm(dirHit)*0.15*max(range(nodes,2))*1e3;
+quiver3(p(1)+d(1),p(2)+d(2),p(3)+d(3),-d(1),-d(2),-d(3),0,'k','LineWidth',2,'MaxHeadSize',0.6);
+axis equal vis3d; view(3); camlight headlight; grid on
+xlabel('X (mm)'); ylabel('Y (mm)'); zlabel('Z (mm)');
+[~,nm0,ext] = fileparts(file);
+title(sprintf('%s%s  (%d clamped nodes in red, hammer + sensor at star)',nm0,ext,numel(fixed)),'Interpreter','none');
+
+%% FRF overlay in dB (driving point at the tip)
 fMax = 1.1*max(F(:,end)); f = linspace(1,fMax,8000);
-figure('Name','Material sweep','Position',[100 100 1100 800]); tiledlayout(2,1);
-nexttile; hold on
+figure('Name','Material sweep FRF','Position',[100 100 1100 500]); hold on
 for i = 1:nm
     r = warning('off','vil:Truncation');
     H = vil.calculateFRF(dbs{i},{tip,dirHit},{tip,dirHit},f,mats{i,5}); warning(r);
-    semilogy(f,abs(H.accelerance),'DisplayName',mats{i,1});
+    plot(f,20*log10(abs(H.accelerance)),'LineWidth',1.2, ...
+        'DisplayName',sprintf('%s  (f_1 = %.0f Hz)',mats{i,1},F(i,1)));
 end
-set(gca,'YScale','log','XScale','log'); grid on; xlim([f(1) fMax]);
-xlabel('Frequency (Hz)'); ylabel('|Accelerance| (m/s^2/N)');
+set(gca,'XScale','log'); grid on; xlim([f(1) fMax]);
+xlabel('Frequency (Hz)'); ylabel('Accelerance (dB re 1 m/s^2/N)');
 title(sprintf('Driving-point FRF at node %d',tip)); legend(Location='eastoutside');
-nexttile; bar(categorical(string(mats(:,1)),string(mats(:,1))),F(:,1:min(4,nModes)));
-set(gca,'YScale','log'); ylabel('Frequency (Hz)'); grid on
-legend("Mode "+(1:min(4,nModes)),Location='eastoutside'); title('Natural frequencies');
+
+%% Natural frequencies: one horizontal bar group per material, sorted by f1
+nb = min(4,nModes); [~,o] = sort(F(:,1));
+figure('Name','Natural frequencies','Position',[120 120 1000 550]);
+b = barh(categorical(string(mats(o,1)),string(mats(o,1))),F(o,1:nb),'grouped');
+for j = 1:nb
+    text(b(j).YEndPoints+0.01*max(F(:,nb)),b(j).XEndPoints,compose(' %.0f',F(o,j)), ...
+        'VerticalAlignment','middle','FontSize',8);
+end
+xlabel('Natural frequency (Hz)'); grid on; xlim([0 1.15*max(F(:,nb))]);
+legend("Mode "+(1:nb),Location='southeast');
+title('Natural frequencies by material (lowest first)');
